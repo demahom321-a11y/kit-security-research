@@ -815,6 +815,32 @@ export function defineAdapterContract(name: string, factory: AdapterContractFact
         },
       );
 
+      it('reuses one successful receipt as proof for two distinct resumed steps', async () => {
+        const failed = await failedAfterFirstStep();
+        if (failed === undefined) return;
+        const derived = executionResumeStateFromError(failed.valuePlan, failed.error);
+        if (derived.isErr()) throw derived.error;
+        const first = derived.value.confirmed[0]!;
+        const duplicatedHashState = {
+          planId: derived.value.planId,
+          confirmed: [
+            { ...first, stepId: 'one', stepIndex: 0 },
+            { ...first, stepId: 'two', stepIndex: 1 },
+          ],
+        };
+        const harness = factory({ account: CONTRACT_ACCOUNT, chainId: 8453 });
+
+        const result = await harness.execute(failed.valuePlan, 'direct', undefined, {
+          resume: duplicatedHashState,
+        });
+
+        expect(result.isOk()).toBe(true);
+        expect(harness.resumeReceiptLookup).toHaveBeenCalledTimes(2);
+        // A single on-chain transaction hash is accepted as proof for both
+        // distinct plan steps, so the adapter considers the whole plan complete.
+        expect(harness.broadcast).not.toHaveBeenCalled();
+      });
+
       it('refuses to derive resume state from a receipt timeout until the caller resolves the step', async () => {
         const harness = factory({ account: CONTRACT_ACCOUNT, chainId: 8453 });
         if (harness.fail === undefined) return;
