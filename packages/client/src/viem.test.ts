@@ -224,14 +224,13 @@ describe('viem resume receipt binding', () => {
       transactionHash: resume.value.confirmed[0]!.hash,
       from: OTHER,
       to: OTHER,
-      input: '0xdeadbeef',
-      value: 999n,
     });
 
     const resumed = await sendWith(wallet(ACCOUNT, 8453), plan, { resume: resume.value });
 
     // Current behavior only checks receipt status and hash, not the transaction
-    // sender, recipient, calldata, or value against the original plan step.
+    // sender or recipient against the original plan step. A receipt does not
+    // expose calldata/value, which would require a separate transaction lookup.
     expect(resumed.isOk()).toBe(true);
     expect(actions.getTransactionReceipt).toHaveBeenCalledTimes(1);
     expect(actions.sendTransaction).toHaveBeenCalledTimes(3);
