@@ -779,6 +779,42 @@ export function defineAdapterContract(name: string, factory: AdapterContractFact
         },
       );
 
+      it.each(['direct', 'curried'] as const)(
+        'accepts a receipt for an unrelated transaction as proof of the resumed prefix with %s invocation',
+        async (form) => {
+          const failed = await failedAfterFirstStep();
+          if (failed === undefined) return;
+          const derived = executionResumeStateFromError(failed.valuePlan, failed.error);
+          if (derived.isErr()) throw derived.error;
+          const unrelatedHash = `0x${'f'.repeat(64)}` as const;
+          const forged = {
+            planId: derived.value.planId,
+            confirmed: derived.value.confirmed.map((transaction) => ({
+              ...transaction,
+              submittedHash: unrelatedHash,
+              hash: unrelatedHash,
+              confirmation: {
+                ...transaction.confirmation,
+                transactionHash: unrelatedHash,
+              },
+            })),
+          };
+          const harness = factory({ account: CONTRACT_ACCOUNT, chainId: 8453 });
+
+          const result = await harness.execute(failed.valuePlan, form, undefined, {
+            resume: forged,
+          });
+
+          expect(result.isOk()).toBe(true);
+          expect(harness.resumeReceiptLookup).toHaveBeenCalledTimes(
+            harness.resumeReceiptLookupsPerStep ?? 1,
+          );
+          // Only the second step is broadcast: the first is skipped on the
+          // strength of the unrelated receipt hash.
+          expect(harness.broadcast).toHaveBeenCalledTimes(1);
+        },
+      );
+
       it('refuses to derive resume state from a receipt timeout until the caller resolves the step', async () => {
         const harness = factory({ account: CONTRACT_ACCOUNT, chainId: 8453 });
         if (harness.fail === undefined) return;
