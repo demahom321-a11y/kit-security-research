@@ -1103,6 +1103,20 @@ describe('hosted quote verification and preparation', () => {
         formatted: '0.99',
       }),
     ],
+    [
+      'Minimum Output is zero',
+      changedQuote(['quote', 'minimumOutput'], {
+        raw: '0',
+        formatted: '0',
+      }),
+    ],
+    [
+      'Minimum Output is below the requested slippage floor',
+      changedQuote(['quote', 'minimumOutput'], {
+        raw: '1',
+        formatted: '0.000000000000000001',
+      }),
+    ],
     ['slippage percent differs', changedQuote(['quote', 'slippage', 'percent'], '5')],
     ['timestamp is not UTC', changedQuote(['quote', 'quotedAt'], '2030-01-01T00:00:00+01:00')],
     [
