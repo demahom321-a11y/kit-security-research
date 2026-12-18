@@ -367,6 +367,45 @@ function substituteFirstReceipt(replacementHash: Hex, mined: Record<string, unkn
 describe('viem transaction replacement', () => {
   beforeEach(resetActions);
 
+  it('accepts a successful receipt hash without proving that the transaction matches the resumed plan step', async () => {
+    const plan = twoStepPlan();
+    const unrelatedHash = hash(999);
+    const resume = {
+      planId: plan.id,
+      confirmed: [
+        {
+          planId: plan.id,
+          stepId: 'first',
+          stepIndex: 0,
+          operation: plan.steps[0]!.operation,
+          submittedHash: unrelatedHash,
+          hash: unrelatedHash,
+          confirmation: {
+            status: 'success' as const,
+            transactionHash: unrelatedHash,
+            confirmations: 1,
+          },
+        },
+      ],
+    };
+
+    const result = await sendWith(wallet(ACCOUNT, 8453), plan, { resume });
+
+    expect(result.isOk()).toBe(true);
+    expect(actions.getTransactionReceipt).toHaveBeenCalledWith(
+      expect.anything(),
+      { hash: unrelatedHash },
+    );
+    expect(actions.sendTransaction).toHaveBeenCalledTimes(1);
+    if (result.isOk()) {
+      expect(result.value.transactions.map((transaction) => transaction.stepId)).toEqual([
+        'first',
+        'second',
+      ]);
+      expect(result.value.transactions[0]?.hash).toBe(unrelatedHash);
+    }
+  });
+
   it('records a repriced replacement and continues with the next step', async () => {
     replaceFirstReceipt('repriced', hash(99));
 
