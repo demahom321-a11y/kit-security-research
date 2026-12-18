@@ -15,7 +15,11 @@ import {
   type AdapterFault,
 } from './lib/_testing.js';
 import { ConfirmationError, TransactionError } from './lib/errors.js';
-import { createExecutionPlan, createTransactionRequest } from './lib/plan.js';
+import {
+  createExecutionPlan,
+  createTransactionRequest,
+  executionResumeStateFromError,
+} from './lib/plan.js';
 import { _configureTelemetryForTesting, type TelemetryEvent } from './lib/telemetry.js';
 import { sendWith } from './viem.js';
 
@@ -174,6 +178,65 @@ function singlePlan(quoteExpiresAt?: string) {
   if (valuePlan.isErr()) throw valuePlan.error;
   return valuePlan.value;
 }
+
+describe('viem resume receipt binding', () => {
+  beforeEach(resetActions);
+
+  it('accepts a successful receipt whose transaction fields do not match the resumed plan step', async () => {
+    const first = createTransactionRequest({
+      id: 'first',
+      chainId: 8453,
+      from: ACCOUNT,
+      to: TARGET,
+      data: '0x1234',
+      operation: 'SWAP_EXACT_IN',
+    });
+    const second = createTransactionRequest({
+      id: 'second',
+      chainId: 8453,
+      from: ACCOUNT,
+      to: TARGET,
+      data: '0xabcd',
+      operation: 'SWAP_EXACT_IN',
+    });
+    if (first.isErr()) throw first.error;
+    if (second.isErr()) throw second.error;
+    const createdPlan = createExecutionPlan({ steps: [first.value, second.value] });
+    if (createdPlan.isErr()) throw createdPlan.error;
+    const plan = createdPlan.value;
+
+    actions.waitForTransactionReceipt
+      .mockImplementationOnce(successfulReceipt)
+      .mockImplementationOnce(async (_client, input) => ({
+        ...(await successfulReceipt(_client, input)),
+        status: 'reverted',
+      }));
+
+    const initial = await sendWith(wallet(ACCOUNT, 8453), plan);
+    expect(initial.isErr()).toBe(true);
+    if (initial.isErr() === false) throw new Error('expected second step to revert');
+    const resume = executionResumeStateFromError(plan, initial.error);
+    if (resume.isErr()) throw resume.error;
+    expect(resume.value.confirmed).toHaveLength(1);
+
+    actions.getTransactionReceipt.mockResolvedValue({
+      status: 'success',
+      transactionHash: resume.value.confirmed[0]!.hash,
+      from: OTHER,
+      to: OTHER,
+      input: '0xdeadbeef',
+      value: 999n,
+    });
+
+    const resumed = await sendWith(wallet(ACCOUNT, 8453), plan, { resume: resume.value });
+
+    // Current behavior only checks receipt status and hash, not the transaction
+    // sender, recipient, calldata, or value against the original plan step.
+    expect(resumed.isOk()).toBe(true);
+    expect(actions.getTransactionReceipt).toHaveBeenCalledTimes(1);
+    expect(actions.sendTransaction).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe('viem stage behavior', () => {
   beforeEach(resetActions);
