@@ -367,6 +367,46 @@ function substituteFirstReceipt(replacementHash: Hex, mined: Record<string, unkn
 describe('viem transaction replacement', () => {
   beforeEach(resetActions);
 
+  it('does not re-enforce the requested confirmation depth for a resumed step', async () => {
+    const plan = twoStepPlan();
+    const firstHash = hash(1);
+    const resume = {
+      planId: plan.id,
+      confirmed: [
+        {
+          planId: plan.id,
+          stepId: 'first',
+          stepIndex: 0,
+          operation: plan.steps[0]!.operation,
+          submittedHash: firstHash,
+          hash: firstHash,
+          confirmation: {
+            status: 'success' as const,
+            transactionHash: firstHash,
+            confirmations: 1,
+          },
+        },
+      ],
+    };
+
+    const result = await sendWith(wallet(ACCOUNT, 8453), plan, {
+      confirmations: 10,
+      resume,
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(actions.getTransactionReceipt).toHaveBeenCalledWith(
+      expect.anything(),
+      { hash: firstHash },
+    );
+    // The only wait is for the new second step. The resumed first step is
+    // accepted with its persisted one-confirmation evidence.
+    expect(actions.waitForTransactionReceipt).toHaveBeenCalledTimes(1);
+    if (result.isOk()) {
+      expect(result.value.transactions[0]?.confirmation.confirmations).toBe(1);
+    }
+  });
+
   it('accepts a successful receipt hash without proving that the transaction matches the resumed plan step', async () => {
     const plan = twoStepPlan();
     const unrelatedHash = hash(999);
