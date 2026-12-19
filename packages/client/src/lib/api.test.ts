@@ -4312,5 +4312,4 @@ describe('security: hosted execution target binding', () => {
     });
     expect(transport.calls).toHaveLength(1);
   });
-
 });
