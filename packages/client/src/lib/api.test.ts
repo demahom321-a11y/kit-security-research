@@ -4232,7 +4232,6 @@ describe('security: hosted execution target binding', () => {
     expect(transport.calls).toHaveLength(1);
   });
 
-
   it('accepts a native-asset transfer as a hosted swap execution payload', async () => {
     const recipient = OTHER_WALLET;
     const value = '1000000000000000000';
