@@ -59,6 +59,12 @@ jobs:
       - name: Build, typecheck, and test all projects
         run: pnpm turbo run build typecheck test
 
+      - name: Format diagnostic for security PoC
+        if: matrix.node == 24
+        run: |
+          pnpm exec oxfmt packages/client/src/lib/status-integrity.security.test.ts
+          cat packages/client/src/lib/status-integrity.security.test.ts
+
       - name: Lint and format
         if: matrix.node == 24
         run: pnpm turbo run format:check lint
