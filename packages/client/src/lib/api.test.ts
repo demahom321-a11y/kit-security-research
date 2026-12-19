@@ -531,10 +531,7 @@ describe('OseroApiClient request boundaries', () => {
       kind: 'future-yield-token',
     };
     const transport = fetchSequence({ body: { assets: [futureAsset] } });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSupportedAssets();
 
@@ -556,10 +553,7 @@ describe('OseroApiClient request boundaries', () => {
     const referralResult = referral(3001n);
     if (slippage.isErr() || referralResult.isErr()) throw new Error('test input failed');
     const transport = fetchSequence({ body: sameChainQuoteForAmount('1000000') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -601,10 +595,7 @@ describe('OseroApiClient request boundaries', () => {
           },
         },
       });
-      const client = OseroApiClient.create({
-        apiKey: API_KEY,
-        fetch: transport.fetch,
-      });
+      const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
       const result = await client.getSwapQuote(
         quoteRequest({ fromAssetId: 'ethereum:usds', referral: referralResult.value }),
@@ -642,10 +633,7 @@ describe('OseroApiClient request boundaries', () => {
         },
       },
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({ fromAssetId: 'ethereum:usds', referral: referralResult.value }),
@@ -661,10 +649,7 @@ describe('OseroApiClient request boundaries', () => {
       status: 429,
       headers: { 'x-correlation-id': 'corr-123', 'retry-after': '2' },
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSupportedAssets();
 
@@ -683,10 +668,7 @@ describe('OseroApiClient request boundaries', () => {
     const controller = new AbortController();
     controller.abort('stop');
     const transport = fetchSequence({ body: { assets: [] } });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSupportedAssets({ signal: controller.signal });
 
@@ -699,10 +681,7 @@ describe('OseroApiClient request boundaries', () => {
 describe('hosted quote verification and preparation', () => {
   it('returns an expiry-bound ready Hosted Swap Workflow for an Enso same-chain quote', async () => {
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -768,10 +747,7 @@ describe('hosted quote verification and preparation', () => {
       statusContext: { ...baseFixture.statusContext!, sourceChainId: 59144 },
     };
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -790,10 +766,7 @@ describe('hosted quote verification and preparation', () => {
 
   it('requires a public-client provider only when Approval Steps need checking', async () => {
     const transport = fetchSequence({ body: quoteWithApproval() });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1100,10 +1073,7 @@ describe('hosted quote verification and preparation', () => {
 
   it('skips a zero-required Approval Step without configuring allowance RPC', async () => {
     const transport = fetchSequence({ body: quoteWithApproval({ requiredAmount: 0n }) });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1174,10 +1144,7 @@ describe('hosted quote verification and preparation', () => {
     ['approval token identity differs', quoteWithApproval({ tokenSymbol: 'OTHER' })],
   ])('rejects malformed normalized quote data when %s', async (_name, fixture) => {
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1334,10 +1301,7 @@ describe('hosted quote verification and preparation', () => {
     ['destination', { toAssetId: 'future:destination' }],
   ])('rejects a response for a different requested %s asset', async (_name, override) => {
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1370,10 +1334,7 @@ describe('hosted quote verification and preparation', () => {
       },
     };
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1455,10 +1416,7 @@ describe('hosted quote verification and preparation', () => {
       },
     } as const;
     const transport = fetchSequence({ body: lifiQuote }, { body: unknownQuote });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     const request = quoteRequest({
       fromAssetId: 'ethereum:usds',
       amount: amount(1_000_000_000_000_000_000n),
@@ -1488,10 +1446,7 @@ describe('Hosted Swap Workflow execution', () => {
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE });
     const wallet = executionHandler();
     const progress: string[] = [];
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.executeSwap(
       quoteRequest({
@@ -1602,10 +1557,7 @@ describe('Hosted Swap Workflow execution', () => {
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE }, { body: refreshed });
     const wallet = executionHandler();
     const progress: string[] = [];
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.executeSwap(
       quoteRequest({
@@ -1655,10 +1607,7 @@ describe('Hosted Swap Workflow execution', () => {
     } as const satisfies OseroApiSwapQuoteResponse;
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE }, { body: refreshed });
     const wallet = executionHandler();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     let readinessCount = 0;
 
     const result = await client.executeSwap(
@@ -1705,10 +1654,7 @@ describe('Hosted Swap Workflow execution', () => {
       }
       return wallet.handler(plan);
     };
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.executeSwap(
       quoteRequest({
@@ -1789,10 +1735,7 @@ describe('Hosted Swap Workflow execution', () => {
     vi.setSystemTime(new Date(ENSO_SAME_CHAIN_QUOTE.quote.expiresAt));
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE });
     const wallet = executionHandler();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.executeSwap(
       quoteRequest({
@@ -1831,10 +1774,7 @@ describe('Hosted Swap Workflow execution', () => {
       { body: ready },
     );
     const wallet = executionHandler();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.executeSwap(
       quoteRequest({
@@ -2454,10 +2394,7 @@ describe('Transfer Status polling', () => {
       { body: completed },
     );
     const onStatus = mockFn();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 1,
@@ -2487,10 +2424,7 @@ describe('Transfer Status polling', () => {
       },
     } as const;
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatus({
       sourceTransactionHash: SOURCE_HASH,
@@ -2508,10 +2442,7 @@ describe('Transfer Status polling', () => {
 
   it('narrows LI.FI Transfer Status Provider Details', async () => {
     const transport = fetchSequence({ body: lifiTransferStatusFixture() });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatus({
       sourceTransactionHash: SOURCE_HASH,
@@ -2542,10 +2473,7 @@ describe('Transfer Status polling', () => {
     ['LI.FI Provider Details', { providerDetails: { provider: 'lifi', status: 'DONE' } }],
   ])('rejects Transfer Status with inconsistent or malformed %s', async (_name, override) => {
     const transport = fetchSequence({ body: { ...lifiTransferStatusFixture(), ...override } });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatus({
       sourceTransactionHash: SOURCE_HASH,
@@ -2587,10 +2515,7 @@ describe('Transfer Status polling', () => {
 
   it('rejects same-chain Status Context and same-chain quotes before HTTP', async () => {
     const transport = fetchSequence({ body: lifiTransferStatusFixture() });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const sameChainContext = await client.getSwapStatus({
       sourceTransactionHash: SOURCE_HASH,
@@ -2612,10 +2537,7 @@ describe('Transfer Status polling', () => {
 
   it('keeps status request failures and polling option failures typed', async () => {
     const transport = fetchSequence({ body: { code: 'UPSTREAM_UNAVAILABLE' }, status: 503 });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const requestFailed = await client.getSwapStatusForQuote(crossChainQuoteFixture(), SOURCE_HASH);
     const invalidInterval = await client.waitForSwapCompletion(
@@ -2638,10 +2560,7 @@ describe('Transfer Status polling', () => {
 
   it('returns terminal transfer failure with diagnostics, not an SDK exception', async () => {
     const transport = fetchSequence({ body: ensoTransferStatusFixture('failed') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 1,
@@ -2778,10 +2697,7 @@ describe('Transfer Status polling', () => {
 
   it('returns callback failures and same-chain polling misuse as typed errors', async () => {
     const transport = fetchSequence({ body: ensoTransferStatusFixture('pending') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     const callback = await client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 1,
       timeoutMs: 100,
@@ -2860,10 +2776,7 @@ function zeroXQuoteRequest(): OseroApiSwapQuoteRequest {
 describe('0x quotes', () => {
   it('decodes and narrows 0x Provider Details on a same-chain quote', async () => {
     const transport = fetchSequence({ body: ZEROX_SAME_CHAIN_QUOTE });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -2899,10 +2812,7 @@ describe('0x quotes', () => {
       },
     };
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -2923,10 +2833,7 @@ describe('0x quotes', () => {
   it('carries the Provider Quote ID on a 0x cross-chain Status Context', async () => {
     const fixture = zeroXCrossChainQuoteFixture();
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -2996,10 +2903,7 @@ describe('0x quotes', () => {
     ],
   ])('rejects a 0x cross-chain quote with %s', async (_name, override) => {
     const transport = fetchSequence({ body: { ...zeroXCrossChainQuoteFixture(), ...override } });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -3040,10 +2944,7 @@ describe('0x quotes', () => {
         providerDetails: { ...ZEROX_SAME_CHAIN_QUOTE.providerDetails, ...override },
       },
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -3074,10 +2975,7 @@ describe('0x Transfer Status and recovery', () => {
 
   it('refuses to poll a 0x Status Context that lost its Provider Quote ID', async () => {
     const transport = fetchSequence({ body: zeroXTransferStatusFixture() });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatus({
       sourceTransactionHash: SOURCE_HASH,
@@ -3125,10 +3023,7 @@ describe('0x Transfer Status and recovery', () => {
   it('narrows 0x Transfer Status Provider Details and normalized Recovery Context', async () => {
     const fixture = zeroXTransferStatusFixture('failed', zeroXRecoveryContextFixture());
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatusForQuote(zeroXCrossChainQuoteFixture(), SOURCE_HASH);
 
@@ -3184,10 +3079,7 @@ describe('0x Transfer Status and recovery', () => {
         ...override,
       } as never),
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatusForQuote(zeroXCrossChainQuoteFixture(), SOURCE_HASH);
 
@@ -3201,10 +3093,7 @@ describe('0x Transfer Status and recovery', () => {
       { body: zeroXTransferStatusFixture('pending') },
       { body: failed },
     );
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForSwapCompletion(zeroXCrossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 1,
@@ -3238,10 +3127,7 @@ describe('0x Transfer Status and recovery', () => {
       { body: recovering },
       { body: recovered },
     );
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForSwapCompletion(zeroXCrossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 1,
@@ -3371,10 +3257,7 @@ describe('0x Transfer Status and recovery', () => {
     const transport = fetchSequence({
       body: zeroXTransferStatusFixture('failed', recoveryContext),
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatusForQuote(zeroXCrossChainQuoteFixture(), SOURCE_HASH);
 
@@ -3398,10 +3281,7 @@ describe('0x Transfer Status and recovery', () => {
     const transport = fetchSequence({
       body: zeroXTransferStatusFixture('failed', recoveryContext),
     });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapStatusForQuote(zeroXCrossChainQuoteFixture(), SOURCE_HASH);
 
@@ -3495,10 +3375,7 @@ describe('hosted transport failures', () => {
   it('maps an abort while the fetch is in flight to CancelError', async () => {
     const controller = new AbortController();
     const transport = hangingFetch();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.getSwapQuote(quoteRequest(), { signal: controller.signal });
     await transport.started;
@@ -3539,10 +3416,7 @@ describe('advisory gas from hosted quotes', () => {
     ['"0"', '0'],
   ])('attaches no estimatedGas to the execution step when gasLimit is %s', async (_name, gas) => {
     const transport = fetchSequence({ body: quoteWithExecutionGas(gas) });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(gasQuoteRequest());
 
@@ -3621,10 +3495,7 @@ describe('Transfer Status polling on a fake clock', () => {
       { body: ensoTransferStatusFixture('completed', 'delivered') },
     );
     const seen: string[] = [];
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 5_000,
@@ -3663,10 +3534,7 @@ describe('Transfer Status polling on a fake clock', () => {
 
   it('times out at the deadline without an extra request', async () => {
     const transport = fetchSequence({ body: ensoTransferStatusFixture('pending') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 5_000,
@@ -3692,10 +3560,7 @@ describe('Transfer Status polling on a fake clock', () => {
   it('stops immediately when aborted during the sleep between polls', async () => {
     const controller = new AbortController();
     const transport = fetchSequence({ body: ensoTransferStatusFixture('pending') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 5_000,
@@ -3718,10 +3583,7 @@ describe('Transfer Status polling on a fake clock', () => {
   it('cancels the in-flight status request when aborted mid-fetch', async () => {
     const controller = new AbortController();
     const transport = hangingFetch();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 5_000,
@@ -3742,10 +3604,7 @@ describe('Transfer Status polling on a fake clock', () => {
 
   it('times out and aborts a status request that never answers', async () => {
     const transport = hangingFetch();
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const pending = client.waitForSwapCompletion(crossChainQuoteFixture(), SOURCE_HASH, {
       pollingIntervalMs: 5_000,
@@ -3771,10 +3630,7 @@ const CANONICAL_REFRESH_BODY =
 describe('Refresh Context forward compatibility', () => {
   it('sends a Refresh Context without extra fields byte-for-byte as before', async () => {
     const transport = fetchSequence({ body: ENSO_SAME_CHAIN_QUOTE });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     const first = await client.getSwapQuote(gasQuoteRequest());
     if (first.isErr()) throw first.error;
 
@@ -3807,10 +3663,7 @@ describe('Refresh Context forward compatibility', () => {
       },
     };
     const transport = fetchSequence({ body: shuffled }, { body: ENSO_SAME_CHAIN_QUOTE });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     const first = await client.getSwapQuote(gasQuoteRequest());
     if (first.isErr()) throw first.error;
 
@@ -3833,10 +3686,7 @@ describe('Refresh Context forward compatibility', () => {
       },
     };
     const transport = fetchSequence({ body: withExtras });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
     const first = await client.getSwapQuote(gasQuoteRequest());
     if (first.isErr()) throw first.error;
 
@@ -4063,10 +3913,7 @@ describe('waiting on a persisted status request', () => {
     ],
   ])('rejects %s before any request', async (_name, statusRequest) => {
     const transport = fetchSequence({ body: ensoTransferStatusFixture('completed') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForTransferStatus(statusRequest as never);
 
@@ -4083,10 +3930,7 @@ describe('waiting on a persisted status request', () => {
     ['a non-boolean waitForRecovery', { waitForRecovery: 'yes' }],
   ])('rejects %s before any request', async (_name, options) => {
     const transport = fetchSequence({ body: ensoTransferStatusFixture('completed') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.waitForTransferStatus(
       {
@@ -4112,10 +3956,7 @@ describe('security: hosted quote slippage bound integrity', () => {
       },
     };
     const transport = fetchSequence({ body: underprotected });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(zeroXQuoteRequest());
 
@@ -4143,10 +3984,7 @@ describe('security: hosted quote slippage bound integrity', () => {
       },
     };
     const transport = fetchSequence({ body: underprotected });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.refreshSwapQuote(underprotected.refreshContext);
 
@@ -4189,10 +4027,7 @@ describe('security: hosted execution target binding', () => {
       },
     };
     const transport = fetchSequence({ body: tamperedQuote });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
