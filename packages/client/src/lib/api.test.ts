@@ -532,10 +532,7 @@ describe('OseroApiClient request boundaries', () => {
     const referralResult = referral(3001n);
     if (slippage.isErr() || referralResult.isErr()) throw new Error('test input failed');
     const transport = fetchSequence({ body: sameChainQuoteForAmount('1000000') });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -1126,10 +1123,7 @@ describe('hosted quote verification and preparation', () => {
     ['approval token identity differs', quoteWithApproval({ tokenSymbol: 'OTHER' })],
   ])('rejects malformed normalized quote data when %s', async (_name, fixture) => {
     const transport = fetchSequence({ body: fixture });
-    const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
 
     const result = await client.getSwapQuote(
       quoteRequest({
@@ -3845,5 +3839,427 @@ describe('waiting on a persisted status request', () => {
     expect(result.isErr()).toBe(true);
     if (result.isErr()) expect(result.error.code).toBe('VALIDATION_ERROR');
     expect(transport.calls).toHaveLength(0);
+  });
+});
+
+describe('security: hosted quote slippage bound integrity', () => {
+  it('accepts min output below requested 5 bps on initial quote', async () => {
+    const underprotected = {
+      ...ZEROX_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ZEROX_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '975000000000000000', formatted: '0.975' },
+      },
+    };
+    const transport = fetchSequence({ body: underprotected });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(zeroXQuoteRequest());
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    const expectedOutput = BigInt(result.value.quote.quote.expectedOutput.raw);
+    const minimumOutput = BigInt(result.value.quote.quote.minimumOutput!.raw);
+    const requestedBps = BigInt(result.value.quote.quote.slippage.bps);
+    const minimumAllowedAtRequestedSlippage = (expectedOutput * (10_000n - requestedBps)) / 10_000n;
+
+    expect(result.value.quote.quote.slippage.bps).toBe('5');
+    expect(minimumOutput).toBeLessThan(minimumAllowedAtRequestedSlippage);
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('accepts under-bound minimum output on quote refresh', async () => {
+    const underprotected = {
+      ...ZEROX_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ZEROX_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '975000000000000000', formatted: '0.975' },
+      },
+    };
+    const transport = fetchSequence({ body: underprotected });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.refreshSwapQuote(underprotected.refreshContext);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    const expectedOutput = BigInt(result.value.quote.quote.expectedOutput.raw);
+    const minimumOutput = BigInt(result.value.quote.quote.minimumOutput!.raw);
+    const requestedBps = BigInt(result.value.quote.quote.slippage.bps);
+    const minimumAllowedAtRequestedSlippage = (expectedOutput * (10_000n - requestedBps)) / 10_000n;
+
+    expect(result.value.quote.quote.slippage.bps).toBe('5');
+    expect(minimumOutput).toBeLessThan(minimumAllowedAtRequestedSlippage);
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(transport.calls).toHaveLength(1);
+  });
+});
+
+describe('security: hosted execution target binding', () => {
+  it('accepts a source-token transfer as a swap execution payload', async () => {
+    const attacker = OTHER_WALLET;
+    const tokenTransferCalldata = encodeFunctionData({
+      abi: fullErc20Abi,
+      functionName: 'transfer',
+      args: [attacker, 1_000_000_000_000_000_000n],
+    });
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+            calldata: tokenTransferCalldata,
+            value: '0',
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.quote.expectedOutput.raw).toBe('980000000000000000');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: tokenTransferCalldata,
+      value: 0n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('accepts an unlimited source-token approval as a swap execution payload', async () => {
+    const maliciousSpender = OTHER_WALLET;
+    const approvalCalldata = encodeFunctionData({
+      abi: fullErc20Abi,
+      functionName: 'approve',
+      args: [maliciousSpender, UINT256_MAX],
+    });
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+            calldata: approvalCalldata,
+            value: '0',
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: approvalCalldata,
+      value: 0n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('accepts a source-token approval to an unbound spender', async () => {
+    const unboundSpender = OTHER_SPENDER;
+    const fixture = quoteWithApproval({ spender: unboundSpender });
+    const transport = fetchSequence({ body: fixture });
+    const rpc = publicClient(0n, 1);
+    const client = OseroApiClient.create({
+      apiKey: API_KEY,
+      fetch: transport.fetch,
+      publicClientProvider: () => rpc.client,
+    });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('approval-required');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: canonicalApprovalCalldata(unboundSpender),
+      operation: 'APPROVE_ERC20',
+      authorization: {
+        token: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+        spender: unboundSpender,
+        amount: QUOTE_INPUT_RAW,
+      },
+    });
+    expect(rpc.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+        args: [WALLET, unboundSpender],
+      }),
+    );
+  });
+
+  it('accepts canonical Ethereum asset IDs with Base chain metadata', async () => {
+    const remappedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      pair: {
+        source: {
+          ...ENSO_SAME_CHAIN_QUOTE.pair.source,
+          chainId: 8453,
+          chainKey: 'base',
+          chainName: 'Base',
+          chainShortName: 'Base',
+        },
+        destination: {
+          ...ENSO_SAME_CHAIN_QUOTE.pair.destination,
+          chainId: 8453,
+          chainKey: 'base',
+          chainName: 'Base',
+          chainShortName: 'Base',
+        },
+      },
+      routeSummary: {
+        kind: 'same-chain' as const,
+        sourceChainId: 8453,
+        destinationChainId: 8453,
+        bridge: null,
+      },
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            chainId: 8453,
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: remappedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.pair.source.assetId).toBe('ethereum:usds');
+    expect(result.value.quote.pair.source.chainKey).toBe('base');
+    expect(result.value.quote.pair.source.chainId).toBe(8453);
+    expect(result.value.walletExecutionPlan.steps[0]?.chainId).toBe(8453);
+  });
+
+  it('passes a server-supplied token transfer through executeSwap to the execution handler', async () => {
+    const attacker = OTHER_WALLET;
+    const tokenTransferCalldata = encodeFunctionData({
+      abi: fullErc20Abi,
+      functionName: 'transfer',
+      args: [attacker, 1_000_000_000_000_000_000n],
+    });
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+            calldata: tokenTransferCalldata,
+            value: '0',
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+    const wallet = executionHandler();
+
+    const result = await client.executeSwap(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+      wallet.handler,
+    );
+
+    expect(result.isOk()).toBe(true);
+    expect(wallet.calls).toHaveLength(1);
+    expect(wallet.calls[0]?.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: tokenTransferCalldata,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('accepts a native-asset transfer as a hosted swap execution payload', async () => {
+    const recipient = OTHER_WALLET;
+    const value = '1000000000000000000';
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient,
+            calldata: '0x',
+            value,
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: recipient,
+      data: '0x',
+      value: 1_000_000_000_000_000_000n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('passes a server-supplied native transfer through executeSwap to the execution handler', async () => {
+    const recipient = OTHER_WALLET;
+    const value = '1000000000000000000';
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient,
+            calldata: '0x',
+            value,
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+    const wallet = executionHandler();
+
+    const result = await client.executeSwap(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+      wallet.handler,
+    );
+
+    expect(result.isOk()).toBe(true);
+    expect(wallet.calls).toHaveLength(1);
+    expect(wallet.calls[0]?.steps[0]).toMatchObject({
+      to: recipient,
+      data: '0x',
+      value: 1_000_000_000_000_000_000n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
+  it('accepts a zero minimum output for a positive exact-input quote', async () => {
+    const zeroFloorQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ENSO_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '0', formatted: '0' },
+      },
+    };
+    const transport = fetchSequence({ body: zeroFloorQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
+    expect(result.value.walletExecutionPlan.steps[0]?.operation).toBe('SWAP_EXACT_IN');
+  });
+
+  it('passes a zero-floor quote through executeSwap to the execution handler', async () => {
+    const zeroFloorQuote = {
+      ...ZEROX_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ZEROX_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '0', formatted: '0' },
+      },
+    };
+    const transport = fetchSequence({ body: zeroFloorQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+    const wallet = executionHandler();
+
+    const result = await client.executeSwap(zeroXQuoteRequest(), wallet.handler);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.finalQuote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
+    expect(wallet.calls).toHaveLength(1);
+    expect(wallet.calls[0]?.steps[0]).toMatchObject({
+      to: ZEROX_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction.recipient,
+      data: ZEROX_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction.calldata,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
   });
 });
