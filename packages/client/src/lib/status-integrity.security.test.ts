@@ -343,4 +343,3 @@ describe('security: recovery action destination binding', () => {
     expect(transport.calls).toBe(1);
   });
 });
-
