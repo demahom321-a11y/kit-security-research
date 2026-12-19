@@ -41,10 +41,7 @@ function contradictoryCompletedStatus() {
 
 function mockStagingFetch(body: unknown) {
   let calls = 0;
-  const fetch = async (
-    _input: string | URL | Request,
-    init?: RequestInit,
-  ): Promise<Response> => {
+  const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     calls += 1;
     const headers = new Headers(init?.headers);
     headers.set('X-Bug-Bounty', BOUNTY_HEADER);
@@ -54,7 +51,12 @@ function mockStagingFetch(body: unknown) {
       headers: { 'content-type': 'application/json' },
     });
   };
-  return { fetch: fetch as typeof globalThis.fetch, get calls() { return calls; } };
+  return {
+    fetch: fetch as typeof globalThis.fetch,
+    get calls() {
+      return calls;
+    },
+  };
 }
 
 function clientFor(fetch: typeof globalThis.fetch) {
@@ -66,34 +68,31 @@ function clientFor(fetch: typeof globalThis.fetch) {
 }
 
 describe('security: transfer status state/provider integrity', () => {
-  it(
-    'accepts a contradiction between completed and 0x bridge_failed/action-required fields',
-    async () => {
-      const transport = mockStagingFetch(contradictoryCompletedStatus());
-      const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+  it('accepts a contradiction between completed and 0x bridge_failed/action-required fields', async () => {
+    const transport = mockStagingFetch(contradictoryCompletedStatus());
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
 
-      expect(result.isOk()).toBe(true);
-      if (!result.isOk()) return;
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
 
-      expect(result.value.state).toBe('completed');
-      expect(result.value.destinationTransactionHash).toBeNull();
-      expect(result.value.providerDetails).toMatchObject({
-        provider: '0x',
-        status: 'bridge_failed',
-        recoveryStatus: 'manual_action_required',
-      });
-      expect(result.value.recoveryContext?.state).toBe('action-required');
-      expect(transport.calls).toBe(1);
+    expect(result.value.state).toBe('completed');
+    expect(result.value.destinationTransactionHash).toBeNull();
+    expect(result.value.providerDetails).toMatchObject({
+      provider: '0x',
+      status: 'bridge_failed',
+      recoveryStatus: 'manual_action_required',
+    });
+    expect(result.value.recoveryContext?.state).toBe('action-required');
+    expect(transport.calls).toBe(1);
 
-      // The contradictory terminal state then blocks the valid manual recovery action.
-      expect(
-        prepareRecoveryExecutionPlan(
-          result.value,
-          '0x9999999999999999999999999999999999999999',
-        ).isErr(),
-      ).toBe(true);
-    },
-  );
+    // The contradictory terminal state then blocks the valid manual recovery action.
+    expect(
+      prepareRecoveryExecutionPlan(
+        result.value,
+        '0x9999999999999999999999999999999999999999',
+      ).isErr(),
+    ).toBe(true);
+  });
 
   it('stops polling immediately on the contradictory completed state', async () => {
     const transport = mockStagingFetch(contradictoryCompletedStatus());
