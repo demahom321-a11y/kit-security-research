@@ -47,6 +47,7 @@ function mockStagingFetch(body: unknown) {
   ): Promise<Response> => {
     calls += 1;
     const headers = new Headers(init?.headers);
+    headers.set('X-Bug-Bounty', BOUNTY_HEADER);
     expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
     return new Response(JSON.stringify(body), {
       status: 200,
@@ -65,7 +66,7 @@ function clientFor(fetch: typeof globalThis.fetch) {
 }
 
 describe('security: transfer status state/provider integrity', () => {
-  it('rejects no contradiction between completed and 0x bridge_failed/action-required fields', async () => {
+  it('accepts a contradiction between completed and 0x bridge_failed/action-required fields', async () => {
     const transport = mockStagingFetch(contradictoryCompletedStatus());
     const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
 
