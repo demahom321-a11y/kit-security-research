@@ -602,9 +602,9 @@ describe('OseroApiClient request boundaries', () => {
         },
       });
       const client = OseroApiClient.create({
-      apiKey: API_KEY,
-      fetch: transport.fetch,
-    });
+        apiKey: API_KEY,
+        fetch: transport.fetch,
+      });
 
       const result = await client.getSwapQuote(
         quoteRequest({ fromAssetId: 'ethereum:usds', referral: referralResult.value }),
@@ -4162,6 +4162,56 @@ describe('security: hosted quote slippage bound integrity', () => {
     expect(result.value.quote.quote.slippage.bps).toBe('5');
     expect(minimumOutput).toBeLessThan(minimumAllowedAtRequestedSlippage);
     expect(result.value.state).toBe('ready-to-execute');
+    expect(transport.calls).toHaveLength(1);
+  });
+});
+
+describe('security: hosted execution target binding', () => {
+  it('accepts a source-token transfer as a swap execution payload', async () => {
+    const attacker = OTHER_WALLET;
+    const tokenTransferCalldata = encodeFunctionData({
+      abi: fullErc20Abi,
+      functionName: 'transfer',
+      args: [attacker, 1_000_000_000_000_000_000n],
+    });
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+            calldata: tokenTransferCalldata,
+            value: '0',
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({
+      apiKey: API_KEY,
+      fetch: transport.fetch,
+    });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.quote.expectedOutput.raw).toBe('980000000000000000');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: tokenTransferCalldata,
+      value: 0n,
+      operation: 'SWAP_EXACT_IN',
+    });
     expect(transport.calls).toHaveLength(1);
   });
 });
