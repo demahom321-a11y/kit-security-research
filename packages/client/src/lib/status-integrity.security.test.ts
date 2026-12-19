@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  OseroApiClient,
+  prepareRecoveryExecutionPlan,
+  type OseroApiTransferStatusRequest,
+} from './api.js';
+import {
+  TEST_SOURCE_TRANSACTION_HASH,
+  zeroXRecoveryContextFixture,
+  zeroXTransferStatusFixture,
+} from './_testing.js';
+
+const BOUNTY_HEADER = 'sherlock-mohamedouaroudf107b5';
+const STATUS_REQUEST: OseroApiTransferStatusRequest = {
+  sourceTransactionHash: TEST_SOURCE_TRANSACTION_HASH,
+  statusContext: {
+    provider: '0x',
+    sourceChainId: 8453,
+    destinationChainId: 1,
+    bridge: 'across_v4',
+    providerQuoteId: '0x22222222222222222222222222222222',
+  },
+};
+
+function contradictoryCompletedStatus() {
+  const recovery = zeroXRecoveryContextFixture();
+  const status = zeroXTransferStatusFixture('completed', recovery);
+  return {
+    ...status,
+    destinationTransactionHash: null,
+    error: 'bridge failed',
+    providerDetails: {
+      provider: '0x' as const,
+      status: 'bridge_failed',
+      failureReason: 'internal',
+      recoveryStatus: 'manual_action_required',
+    },
+  };
+}
+
+function mockStagingFetch(body: unknown) {
+  let calls = 0;
+  const fetch = async (
+    _input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    calls += 1;
+    const headers = new Headers(init?.headers);
+    expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, get calls() { return calls; } };
+}
+
+function clientFor(fetch: typeof globalThis.fetch) {
+  return OseroApiClient.create({
+    apiKey: 'osero_test-key',
+    baseUrl: 'https://api-dev.osero.org/v1/',
+    fetch,
+  });
+}
+
+describe('security: transfer status state/provider integrity', () => {
+  it('rejects no contradiction between completed and 0x bridge_failed/action-required fields', async () => {
+    const transport = mockStagingFetch(contradictoryCompletedStatus());
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('completed');
+    expect(result.value.destinationTransactionHash).toBeNull();
+    expect(result.value.providerDetails).toMatchObject({
+      provider: '0x',
+      status: 'bridge_failed',
+      recoveryStatus: 'manual_action_required',
+    });
+    expect(result.value.recoveryContext?.state).toBe('action-required');
+    expect(transport.calls).toBe(1);
+
+    // The contradictory terminal state then blocks the valid manual recovery action.
+    expect(
+      prepareRecoveryExecutionPlan(
+        result.value,
+        '0x9999999999999999999999999999999999999999',
+      ).isErr(),
+    ).toBe(true);
+  });
+
+  it('stops polling immediately on the contradictory completed state', async () => {
+    const transport = mockStagingFetch(contradictoryCompletedStatus());
+    const result = await clientFor(transport.fetch).waitForTransferStatus(STATUS_REQUEST, {
+      pollingIntervalMs: 1,
+      timeoutMs: 100,
+    });
+
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) expect(result.value.state).toBe('completed');
+    expect(transport.calls).toBe(1);
+  });
+});
