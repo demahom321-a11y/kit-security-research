@@ -66,7 +66,9 @@ function clientFor(fetch: typeof globalThis.fetch) {
 }
 
 describe('security: transfer status state/provider integrity', () => {
-  it('accepts a contradiction between completed and 0x bridge_failed/action-required fields', async () => {
+  it(
+    'accepts a contradiction between completed and 0x bridge_failed/action-required fields',
+    async () => {
     const transport = mockStagingFetch(contradictoryCompletedStatus());
     const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
 
