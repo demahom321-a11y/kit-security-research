@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { describe, expect, it } from 'vitest';
 
 import { TEST_SOURCE_TRANSACTION_HASH } from './_testing.js';
-import { OseroApiClient } from './api.js';
+import { OseroApiClient, oseroApiAmount } from './api.js';
 
 const TEST_API_KEY = 'osero_redirect-leak-test-key';
 
@@ -80,4 +80,63 @@ describe('security: API key handling across HTTP redirects', () => {
       if (receiver.listening) await close(receiver);
     }
   });
+
+  it('forwards the API key and quote body across a cross-origin 307 redirect', async () => {
+    let receivedApiKey: string | undefined;
+    let receivedMethod: string | undefined;
+    let receivedBody = '';
+    const receiver = createServer((request, response) => {
+      receivedMethod = request.method;
+      const apiKeyHeader = request.headers['x-api-key'];
+      receivedApiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
+      request.setEncoding('utf8');
+      request.on('data', (chunk: string) => {
+        receivedBody += chunk;
+      });
+      request.on('end', () => {
+        response.writeHead(400, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ code: 'ISOLATED_REDIRECT_TEST' }));
+      });
+    });
+
+    await listen(receiver);
+    const receiverAddress = receiver.address();
+    if (receiverAddress === null || typeof receiverAddress === 'string') {
+      throw new Error('Expected an IPv4 loopback receiver address');
+    }
+
+    const redirector = createServer((_request, response) => {
+      response.writeHead(307, {
+        location: `http://127.0.0.1:${receiverAddress.port}/external-quote`,
+      });
+      response.end();
+    });
+
+    try {
+      const redirectPort = await listen(redirector);
+      const amount = oseroApiAmount(1_000_000_000_000_000_000n);
+      if (amount.isErr()) throw amount.error;
+
+      const client = OseroApiClient.create({
+        apiKey: TEST_API_KEY,
+        baseUrl: `http://127.0.0.1:${redirectPort}/v1/`,
+      });
+      const result = await client.getSwapQuote({
+        fromAddress: '0x1111111111111111111111111111111111111111',
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount.value,
+      });
+
+      expect(result.isErr()).toBe(true);
+      expect(receivedMethod).toBe('POST');
+      expect(receivedApiKey).toBe(TEST_API_KEY);
+      expect(receivedBody).toContain('"fromAddress":"0x1111111111111111111111111111111111111111"');
+      expect(receivedBody).toContain('"amount":"1000000000000000000"');
+    } finally {
+      if (redirector.listening) await close(redirector);
+      if (receiver.listening) await close(receiver);
+    }
+  });
+
 });
