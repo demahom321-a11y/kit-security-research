@@ -4336,7 +4336,7 @@ describe('security: hosted execution target binding', () => {
     if (!result.isOk()) return;
 
     expect(result.value.state).toBe('ready-to-execute');
-    expect(result.value.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
+    expect(result.value.quote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
     expect(result.value.walletExecutionPlan.steps[0]?.operation).toBe('SWAP_EXACT_IN');
   });
 
