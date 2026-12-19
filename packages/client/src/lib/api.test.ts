@@ -4133,7 +4133,6 @@ describe('security: hosted quote slippage bound integrity', () => {
     expect(result.value.state).toBe('ready-to-execute');
     expect(transport.calls).toHaveLength(1);
   });
-});
 
   it('accepts under-bound minimum output on quote refresh', async () => {
     const underprotected = {
@@ -4165,3 +4164,4 @@ describe('security: hosted quote slippage bound integrity', () => {
     expect(result.value.state).toBe('ready-to-execute');
     expect(transport.calls).toHaveLength(1);
   });
+});
