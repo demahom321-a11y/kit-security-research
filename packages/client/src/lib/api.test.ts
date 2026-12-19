@@ -4131,5 +4131,4 @@ describe('security: hosted execution target binding', () => {
       }),
     );
   });
-
 });
