@@ -4187,5 +4187,4 @@ describe('security: hosted execution target binding', () => {
     expect(result.value.quote.pair.source.chainId).toBe(8453);
     expect(result.value.walletExecutionPlan.steps[0]?.chainId).toBe(8453);
   });
-
 });
