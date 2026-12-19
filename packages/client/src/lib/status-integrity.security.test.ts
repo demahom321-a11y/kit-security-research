@@ -182,3 +182,37 @@ describe('security: provider-completed recovery guard', () => {
     }
   });
 });
+
+describe('security: 0x recovery ownership semantics', () => {
+  it('prepares a wallet transaction for 0x manual_action_required although 0x documents provider-side retry', async () => {
+    const status = {
+      ...zeroXTransferStatusFixture('failed', zeroXRecoveryContextFixture()),
+      providerDetails: {
+        provider: '0x' as const,
+        status: 'bridge_failed',
+        failureReason: 'out_of_gas',
+        recoveryStatus: 'manual_action_required',
+      },
+    };
+    const transport = mockStagingFetch(status);
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.providerDetails).toMatchObject({
+      provider: '0x',
+      status: 'bridge_failed',
+      recoveryStatus: 'manual_action_required',
+    });
+    expect(result.value.recoveryContext?.state).toBe('action-required');
+
+    const plan = prepareRecoveryExecutionPlan(
+      result.value,
+      '0x9999999999999999999999999999999999999999',
+    );
+    // Current SDK behavior: this upstream provider status is converted into
+    // a wallet-signable transaction whenever the normalized API context carries action data.
+    expect(plan.isOk()).toBe(true);
+  });
+});
