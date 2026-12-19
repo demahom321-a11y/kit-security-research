@@ -13,16 +13,14 @@ import { CancelError, ConfigurationError } from './errors.js';
 const WALLET = '0x1111111111111111111111111111111111111111' as const;
 const SOURCE_HASH = `0x${'1'.repeat(64)}` as const;
 
-function makeFetchSpy(): { fetch: OseroApiFetch; calls: ReturnType<typeof vi.fn> } {
-  const calls = vi.fn();
-  const fetch = vi.fn(async (..._args: Parameters<OseroApiFetch>) => {
-    calls();
+function makeFetchSpy(): { fetch: OseroApiFetch } {
+  const fetch = vi.fn<OseroApiFetch>(async (..._args: Parameters<OseroApiFetch>) => {
     return new Response(JSON.stringify({ assets: [] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
-  }) as unknown as OseroApiFetch;
-  return { fetch, calls };
+  });
+  return { fetch };
 }
 
 function validInputs(): {
@@ -80,12 +78,11 @@ describe('API-key preflight security boundary', () => {
       if (result.isErr()) expect(result.error.code).toBe('VALIDATION_ERROR');
     }
     expect(transport.fetch).not.toHaveBeenCalled();
-    expect(transport.calls).not.toHaveBeenCalled();
   });
 
   it('rejects an empty key-provider result before invoking fetch', async () => {
     const transport = makeFetchSpy();
-    const provider = vi.fn(async () => '');
+    const provider = vi.fn<() => Promise<string>>(async () => '');
     const client = OseroApiClient.create({
       apiKeyProvider: provider,
       fetch: transport.fetch,
@@ -101,7 +98,7 @@ describe('API-key preflight security boundary', () => {
 
   it('wraps a rejected key provider and never falls through to an unauthenticated request', async () => {
     const transport = makeFetchSpy();
-    const provider = vi.fn(async (): Promise<string> => {
+    const provider = vi.fn<() => Promise<string>>(async () => {
       throw new Error('synthetic provider failure');
     });
     const client = OseroApiClient.create({
@@ -133,7 +130,7 @@ describe('API-key preflight security boundary', () => {
 
   it('does not resolve a key provider or send a request after pre-abort', async () => {
     const transport = makeFetchSpy();
-    const provider = vi.fn(async () => 'osero_synthetic-provider-key');
+    const provider = vi.fn<() => Promise<string>>(async () => 'osero_synthetic-provider-key');
     const client = OseroApiClient.create({
       apiKeyProvider: provider,
       fetch: transport.fetch,
