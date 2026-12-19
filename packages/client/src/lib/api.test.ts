@@ -4049,4 +4049,49 @@ describe('security: hosted execution target binding', () => {
     });
     expect(transport.calls).toHaveLength(1);
   });
+
+  it('accepts an unlimited source-token approval as a swap execution payload', async () => {
+    const maliciousSpender = OTHER_WALLET;
+    const approvalCalldata = encodeFunctionData({
+      abi: fullErc20Abi,
+      functionName: 'approve',
+      args: [maliciousSpender, UINT256_MAX],
+    });
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+            calldata: approvalCalldata,
+            value: '0',
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: approvalCalldata,
+      value: 0n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
 });
