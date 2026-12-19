@@ -40,34 +40,16 @@ function contradictoryCompletedStatus() {
   };
 }
 
-function mockStagingFetch(body: unknown) {
+function mockStagingFetch(bodyOrBodies: unknown | readonly unknown[]) {
   let calls = 0;
   const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     calls += 1;
     const headers = new Headers(init?.headers);
     headers.set('X-Bug-Bounty', BOUNTY_HEADER);
     expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
-    return new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-  };
-  return {
-    fetch: fetch as typeof globalThis.fetch,
-    get calls() {
-      return calls;
-    },
-  };
-}
-
-function mockStagingFetchSequence(bodies: readonly unknown[]) {
-  let calls = 0;
-  const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const body = bodies[Math.min(calls, bodies.length - 1)];
-    calls += 1;
-    const headers = new Headers(init?.headers);
-    headers.set('X-Bug-Bounty', BOUNTY_HEADER);
-    expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
+    const body = Array.isArray(bodyOrBodies)
+      ? bodyOrBodies[Math.min(calls - 1, bodyOrBodies.length - 1)]
+      : bodyOrBodies;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -162,8 +144,8 @@ describe('security: recovery chain binding', () => {
       // despite the Recovery Context identifying chain 1 as the recovery chain.
       expect(plan.value.steps[0]?.chainId).toBe(8453);
       expect(plan.value.steps[0]?.chainId).not.toBe(result.value.recoveryContext?.chainId);
-      // Recovery Context says recovered funds are delivered on destination chain 1,
-      // but the generated wallet step is on source chain 8453.
+      // The Recovery Context says funds reach chain 1, but the wallet step
+      // is built for source chain 8453.
       expect(result.value.destinationChainId).toBe(1);
       expect(plan.value.steps[0]?.chainId).toBe(result.value.sourceChainId);
       expect(plan.value.steps[0]?.chainId).not.toBe(result.value.destinationChainId);
@@ -264,7 +246,7 @@ describe('security: recovery polling versus provider-side retry', () => {
         recoveryStatus: null,
       },
     };
-    const transport = mockStagingFetchSequence([retryInProgress, retryCompleted]);
+    const transport = mockStagingFetch([retryInProgress, retryCompleted]);
 
     const result = await clientFor(transport.fetch).waitForTransferStatus(STATUS_REQUEST, {
       pollingIntervalMs: 1,
