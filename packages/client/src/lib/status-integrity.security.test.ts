@@ -216,3 +216,88 @@ describe('security: 0x recovery ownership semantics', () => {
     expect(plan.isOk()).toBe(true);
   });
 });
+
+describe('security: 0x provider retry versus normalized wallet action', () => {
+  it('stops recovery polling and exposes a signable action while 0x reports destination retry in progress', async () => {
+    const recovery = zeroXRecoveryContextFixture({
+      state: 'action-required',
+      chainId: 1,
+      action: {
+        transaction: {
+          chainId: 1,
+          recipient: '0x0000000000000000000000000000000000000004',
+          calldata: '0x9abc',
+          value: '0',
+          gasLimit: '200000',
+        },
+      },
+    });
+    const retrying = {
+      ...zeroXTransferStatusFixture('failed', recovery),
+      bridge: 'stargate',
+      providerDetails: {
+        provider: '0x' as const,
+        status: 'bridge_failed',
+        failureReason: 'out_of_gas',
+        recoveryStatus: 'manual_action_required',
+      },
+    };
+    const recovered = {
+      ...zeroXTransferStatusFixture('completed', null),
+      bridge: 'stargate',
+      providerDetails: {
+        provider: '0x' as const,
+        status: 'bridge_filled',
+        failureReason: null,
+        recoveryStatus: null,
+      },
+    };
+    const responses = [retrying, recovered];
+    let calls = 0;
+    const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const headers = new Headers(init?.headers);
+      headers.set('X-Bug-Bounty', BOUNTY_HEADER);
+      expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
+      const body = responses[Math.min(calls, responses.length - 1)];
+      calls += 1;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const request: OseroApiTransferStatusRequest = {
+      ...STATUS_REQUEST,
+      statusContext: { ...STATUS_REQUEST.statusContext, bridge: 'stargate' },
+    };
+    const result = await clientFor(fetch as typeof globalThis.fetch).waitForTransferStatus(request, {
+      pollingIntervalMs: 1,
+      timeoutMs: 100,
+      waitForRecovery: true,
+    });
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+    expect(result.value.state).toBe('failed');
+    expect(result.value.providerDetails).toMatchObject({
+      provider: '0x',
+      status: 'bridge_failed',
+      recoveryStatus: 'manual_action_required',
+    });
+    expect(result.value.recoveryContext?.state).toBe('action-required');
+    // Despite waitForRecovery, the SDK stops after the first response because
+    // only normalized recoveryContext.state === 'pending' keeps it polling.
+    expect(calls).toBe(1);
+
+    const plan = prepareRecoveryExecutionPlan(
+      result.value,
+      '0x9999999999999999999999999999999999999999',
+    );
+    expect(plan.isOk()).toBe(true);
+    if (plan.isOk()) {
+      expect(plan.value.steps[0]).toMatchObject({
+        chainId: 1,
+        operation: 'RECOVER_CROSS_CHAIN_TRANSFER',
+      });
+    }
+  });
+});
