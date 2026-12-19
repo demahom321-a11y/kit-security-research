@@ -4339,4 +4339,31 @@ describe('security: hosted execution target binding', () => {
     expect(result.value.quote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
     expect(result.value.walletExecutionPlan.steps[0]?.operation).toBe('SWAP_EXACT_IN');
   });
+
+  it('passes a zero-floor quote through executeSwap to the execution handler', async () => {
+    const zeroFloorQuote = {
+      ...ZEROX_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ZEROX_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '0', formatted: '0' },
+      },
+    };
+    const transport = fetchSequence({ body: zeroFloorQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+    const wallet = executionHandler();
+
+    const result = await client.executeSwap(zeroXQuoteRequest(), wallet.handler);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.finalQuote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
+    expect(wallet.calls).toHaveLength(1);
+    expect(wallet.calls[0]?.steps[0]).toMatchObject({
+      to: ZEROX_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction.recipient,
+      data: ZEROX_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction.calldata,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
 });

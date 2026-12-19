@@ -302,3 +302,45 @@ describe('security: 0x provider retry versus normalized wallet action', () => {
     }
   });
 });
+
+describe('security: recovery action destination binding', () => {
+  it('passes an unrelated recovery recipient and arbitrary calldata into the wallet plan', async () => {
+    const unrelatedRecipient = '0x9999999999999999999999999999999999999999';
+    const unrelatedCalldata = '0xdeadbeef';
+    const recovery = zeroXRecoveryContextFixture({
+      state: 'action-required',
+      chainId: 1,
+      action: {
+        transaction: {
+          chainId: 1,
+          recipient: unrelatedRecipient,
+          calldata: unrelatedCalldata,
+          value: '0',
+          gasLimit: '200000',
+        },
+      },
+    });
+    const transport = mockStagingFetch(zeroXTransferStatusFixture('failed', recovery));
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    const plan = prepareRecoveryExecutionPlan(
+      result.value,
+      '0x1111111111111111111111111111111111111111',
+    );
+    expect(plan.isOk()).toBe(true);
+    if (!plan.isOk()) return;
+
+    expect(plan.value.steps[0]).toMatchObject({
+      to: unrelatedRecipient,
+      data: unrelatedCalldata,
+      value: 0n,
+      chainId: 1,
+      operation: 'RECOVER_CROSS_CHAIN_TRANSFER',
+    });
+    expect(transport.calls).toBe(1);
+  });
+});
+
