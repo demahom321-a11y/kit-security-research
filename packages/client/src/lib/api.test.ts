@@ -3951,3 +3951,33 @@ describe('waiting on a persisted status request', () => {
     expect(transport.calls).toHaveLength(0);
   });
 });
+
+describe('security: hosted quote slippage bound integrity', () => {
+  it('accepts a minimum output materially below the requested 5 bps bound', async () => {
+    const underprotected = {
+      ...ZEROX_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ZEROX_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '975000000000000000', formatted: '0.975' },
+      },
+    };
+    const transport = fetchSequence({ body: underprotected });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(zeroXQuoteRequest());
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    const expectedOutput = BigInt(result.value.quote.expectedOutput.raw);
+    const minimumOutput = BigInt(result.value.quote.minimumOutput!.raw);
+    const requestedBps = BigInt(result.value.quote.slippage.bps);
+    const minimumAllowedAtRequestedSlippage =
+      (expectedOutput * (10_000n - requestedBps)) / 10_000n;
+
+    expect(result.value.quote.slippage.bps).toBe('5');
+    expect(minimumOutput).toBeLessThan(minimumAllowedAtRequestedSlippage);
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(transport.calls).toHaveLength(1);
+  });
+});
