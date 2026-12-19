@@ -131,12 +131,13 @@ describe('security: API key handling across HTTP redirects', () => {
       expect(result.isErr()).toBe(true);
       expect(receivedMethod).toBe('POST');
       expect(receivedApiKey).toBe(TEST_API_KEY);
-      expect(receivedBody).toContain('"fromAddress":"0x1111111111111111111111111111111111111111"');
+      expect(receivedBody).toContain(
+        '"fromAddress":"0x1111111111111111111111111111111111111111"',
+      );
       expect(receivedBody).toContain('"amount":"1000000000000000000"');
     } finally {
       if (redirector.listening) await close(redirector);
       if (receiver.listening) await close(receiver);
     }
   });
-
 });
