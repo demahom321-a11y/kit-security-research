@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  TEST_DESTINATION_TRANSACTION_HASH,
   TEST_SOURCE_TRANSACTION_HASH,
   zeroXRecoveryContextFixture,
   zeroXTransferStatusFixture,
@@ -140,6 +141,44 @@ describe('security: recovery chain binding', () => {
       // despite the Recovery Context identifying chain 1 as the recovery chain.
       expect(plan.value.steps[0]?.chainId).toBe(8453);
       expect(plan.value.steps[0]?.chainId).not.toBe(result.value.recoveryContext?.chainId);
+    }
+  });
+});
+
+describe('security: provider-completed recovery guard', () => {
+  it('creates a recovery plan when 0x reports bridge_filled but normalized recovery remains actionable', async () => {
+    const status = {
+      ...zeroXTransferStatusFixture('failed', zeroXRecoveryContextFixture()),
+      destinationTransactionHash: TEST_DESTINATION_TRANSACTION_HASH,
+      error: null,
+      providerDetails: {
+        provider: '0x' as const,
+        status: 'bridge_filled',
+        failureReason: null,
+        recoveryStatus: null,
+      },
+    };
+    const transport = mockStagingFetch(status);
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('failed');
+    expect(result.value.providerDetails).toMatchObject({
+      provider: '0x',
+      status: 'bridge_filled',
+      recoveryStatus: null,
+    });
+    expect(result.value.destinationTransactionHash).toBe(TEST_DESTINATION_TRANSACTION_HASH);
+
+    const plan = prepareRecoveryExecutionPlan(
+      result.value,
+      '0x9999999999999999999999999999999999999999',
+    );
+    expect(plan.isOk()).toBe(true);
+    if (plan.isOk()) {
+      expect(plan.value.steps[0]?.operation).toBe('RECOVER_CROSS_CHAIN_TRANSFER');
     }
   });
 });
