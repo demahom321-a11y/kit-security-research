@@ -3969,13 +3969,13 @@ describe('security: hosted quote slippage bound integrity', () => {
     expect(result.isOk()).toBe(true);
     if (!result.isOk()) return;
 
-    const expectedOutput = BigInt(result.value.quote.expectedOutput.raw);
-    const minimumOutput = BigInt(result.value.quote.minimumOutput!.raw);
-    const requestedBps = BigInt(result.value.quote.slippage.bps);
+    const expectedOutput = BigInt(result.value.quote.quote.expectedOutput.raw);
+    const minimumOutput = BigInt(result.value.quote.quote.minimumOutput!.raw);
+    const requestedBps = BigInt(result.value.quote.quote.slippage.bps);
     const minimumAllowedAtRequestedSlippage =
       (expectedOutput * (10_000n - requestedBps)) / 10_000n;
 
-    expect(result.value.quote.slippage.bps).toBe('5');
+    expect(result.value.quote.quote.slippage.bps).toBe('5');
     expect(minimumOutput).toBeLessThan(minimumAllowedAtRequestedSlippage);
     expect(result.value.state).toBe('ready-to-execute');
     expect(transport.calls).toHaveLength(1);
