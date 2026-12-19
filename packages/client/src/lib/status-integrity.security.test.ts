@@ -244,7 +244,7 @@ describe('security: 0x recovery ownership semantics', () => {
 });
 
 describe('security: recovery polling versus provider-side retry', () => {
-  it('returns a failed/action-required snapshot before 0x reports its retry completed', async () => {
+  it('returns early before the 0x retry completes', async () => {
     const retryInProgress = {
       ...zeroXTransferStatusFixture('failed', zeroXRecoveryContextFixture()),
       providerDetails: {
