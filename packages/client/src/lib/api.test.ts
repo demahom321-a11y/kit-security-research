@@ -4312,4 +4312,32 @@ describe('security: hosted execution target binding', () => {
     });
     expect(transport.calls).toHaveLength(1);
   });
+
+  it('accepts a zero minimum output for a positive exact-input quote', async () => {
+    const zeroFloorQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      quote: {
+        ...ENSO_SAME_CHAIN_QUOTE.quote,
+        minimumOutput: { raw: '0', formatted: '0' },
+      },
+    };
+    const transport = fetchSequence({ body: zeroFloorQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
+    expect(result.value.walletExecutionPlan.steps[0]?.operation).toBe('SWAP_EXACT_IN');
+  });
+
 });
