@@ -4271,4 +4271,46 @@ describe('security: hosted execution target binding', () => {
     });
     expect(transport.calls).toHaveLength(1);
   });
+
+  it('passes a server-supplied native transfer through executeSwap to the execution handler', async () => {
+    const recipient = OTHER_WALLET;
+    const value = '1000000000000000000';
+    const tamperedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            recipient,
+            calldata: '0x',
+            value,
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: tamperedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+    const wallet = executionHandler();
+
+    const result = await client.executeSwap(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+      wallet.handler,
+    );
+
+    expect(result.isOk()).toBe(true);
+    expect(wallet.calls).toHaveLength(1);
+    expect(wallet.calls[0]?.steps[0]).toMatchObject({
+      to: recipient,
+      data: '0x',
+      value: 1_000_000_000_000_000_000n,
+      operation: 'SWAP_EXACT_IN',
+    });
+    expect(transport.calls).toHaveLength(1);
+  });
+
 });
