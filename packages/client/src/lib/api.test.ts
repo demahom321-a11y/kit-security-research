@@ -4091,4 +4091,45 @@ describe('security: hosted execution target binding', () => {
     });
     expect(transport.calls).toHaveLength(1);
   });
+
+  it('accepts a source-token approval to an unbound spender', async () => {
+    const unboundSpender = OTHER_SPENDER;
+    const fixture = quoteWithApproval({ spender: unboundSpender });
+    const transport = fetchSequence({ body: fixture });
+    const rpc = publicClient(0n, 1);
+    const client = OseroApiClient.create({
+      apiKey: API_KEY,
+      fetch: transport.fetch,
+      publicClientProvider: () => rpc.client,
+    });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('approval-required');
+    expect(result.value.walletExecutionPlan.steps[0]).toMatchObject({
+      to: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+      data: canonicalApprovalCalldata(unboundSpender),
+      operation: 'APPROVE_ERC20',
+      authorization: {
+        token: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+        spender: unboundSpender,
+        amount: QUOTE_INPUT_RAW,
+      },
+    });
+    expect(rpc.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: ENSO_SAME_CHAIN_QUOTE.pair.source.address,
+        args: [WALLET, unboundSpender],
+      }),
+    );
+  });
+
 });
