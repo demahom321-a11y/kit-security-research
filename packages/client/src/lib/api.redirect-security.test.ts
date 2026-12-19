@@ -36,7 +36,8 @@ describe('security: API key handling across HTTP redirects', () => {
     let receiverRequests = 0;
     const receiver = createServer((request, response) => {
       receiverRequests += 1;
-      receivedApiKey = request.headers['x-api-key'];
+      const apiKeyHeader = request.headers['x-api-key'];
+      receivedApiKey = Array.isArray(apiKeyHeader) ? apiKeyHeader[0] : apiKeyHeader;
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end('{}');
     });
