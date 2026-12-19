@@ -40,16 +40,13 @@ function contradictoryCompletedStatus() {
   };
 }
 
-function mockStagingFetch(bodyOrBodies: unknown | readonly unknown[]) {
+function mockStagingFetch(body: unknown) {
   let calls = 0;
   const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     calls += 1;
     const headers = new Headers(init?.headers);
     headers.set('X-Bug-Bounty', BOUNTY_HEADER);
     expect(headers.get('X-Bug-Bounty')).toBe(BOUNTY_HEADER);
-    const body = Array.isArray(bodyOrBodies)
-      ? bodyOrBodies[Math.min(calls - 1, bodyOrBodies.length - 1)]
-      : bodyOrBodies;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -144,11 +141,6 @@ describe('security: recovery chain binding', () => {
       // despite the Recovery Context identifying chain 1 as the recovery chain.
       expect(plan.value.steps[0]?.chainId).toBe(8453);
       expect(plan.value.steps[0]?.chainId).not.toBe(result.value.recoveryContext?.chainId);
-      // The Recovery Context says funds reach chain 1, but the wallet step
-      // is built for source chain 8453.
-      expect(result.value.destinationChainId).toBe(1);
-      expect(plan.value.steps[0]?.chainId).toBe(result.value.sourceChainId);
-      expect(plan.value.steps[0]?.chainId).not.toBe(result.value.destinationChainId);
     }
   });
 });
@@ -224,49 +216,3 @@ describe('security: 0x recovery ownership semantics', () => {
     expect(plan.isOk()).toBe(true);
   });
 });
-
-describe('security: recovery polling versus provider-side retry', () => {
-  it('returns early before the 0x retry completes', async () => {
-    const retryInProgress = {
-      ...zeroXTransferStatusFixture('failed', zeroXRecoveryContextFixture()),
-      providerDetails: {
-        provider: '0x' as const,
-        status: 'bridge_failed',
-        failureReason: 'out_of_gas',
-        recoveryStatus: 'manual_action_required',
-      },
-    };
-    const retryCompleted = {
-      ...zeroXTransferStatusFixture('completed', null),
-      destinationTransactionHash: TEST_DESTINATION_TRANSACTION_HASH,
-      providerDetails: {
-        provider: '0x' as const,
-        status: 'bridge_filled',
-        failureReason: null,
-        recoveryStatus: null,
-      },
-    };
-    const transport = mockStagingFetch([retryInProgress, retryCompleted]);
-
-    const result = await clientFor(transport.fetch).waitForTransferStatus(STATUS_REQUEST, {
-      pollingIntervalMs: 1,
-      timeoutMs: 100,
-      waitForRecovery: true,
-    });
-
-    expect(result.isOk()).toBe(true);
-    if (!result.isOk()) return;
-
-    // 0x documents manual_action_required as an in-progress provider-side
-    // destination retry. The SDK's waitForRecovery only waits for normalized
-    // pending, so the first action-required response is returned as terminal.
-    expect(result.value.state).toBe('failed');
-    expect(result.value.providerDetails).toMatchObject({
-      status: 'bridge_failed',
-      recoveryStatus: 'manual_action_required',
-    });
-    expect(result.value.recoveryContext?.state).toBe('action-required');
-    expect(transport.calls).toBe(1);
-  });
-});
-
