@@ -106,3 +106,40 @@ describe('security: transfer status state/provider integrity', () => {
     expect(transport.calls).toBe(1);
   });
 });
+
+describe('security: recovery chain binding', () => {
+  it('accepts a Recovery Action whose transaction chain differs from the recovery chain', async () => {
+    const recovery = zeroXRecoveryContextFixture({
+      chainId: 1,
+      action: {
+        transaction: {
+          chainId: 8453,
+          recipient: '0x0000000000000000000000000000000000000004',
+          calldata: '0x9abc',
+          value: '0',
+          gasLimit: '200000',
+        },
+      },
+    });
+    const status = zeroXTransferStatusFixture('failed', recovery);
+    const transport = mockStagingFetch(status);
+    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.recoveryContext?.chainId).toBe(1);
+    const plan = prepareRecoveryExecutionPlan(
+      result.value,
+      '0x9999999999999999999999999999999999999999',
+    );
+
+    expect(plan.isOk()).toBe(true);
+    if (plan.isOk()) {
+      // The SDK builds the executable plan from transaction.chainId,
+      // despite the Recovery Context identifying chain 1 as the recovery chain.
+      expect(plan.value.steps[0]?.chainId).toBe(8453);
+      expect(plan.value.steps[0]?.chainId).not.toBe(result.value.recoveryContext?.chainId);
+    }
+  });
+});
