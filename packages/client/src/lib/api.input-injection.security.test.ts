@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  TEST_SOURCE_TRANSACTION_HASH,
-  ensoTransferStatusFixture,
-} from './_testing.js';
+import { TEST_SOURCE_TRANSACTION_HASH, ensoTransferStatusFixture } from './_testing.js';
 import {
   ConfigurationError,
   OseroApiClient,
