@@ -24,10 +24,7 @@ describe('security: request input injection boundaries', () => {
     };
     let requestedUrl = '';
 
-    const fetch = async (
-      input: string | URL | Request,
-      init?: RequestInit,
-    ): Promise<Response> => {
+    const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       requestedUrl = input.toString();
       const headers = new Headers(init?.headers);
       headers.set('X-Bug-Bounty', BOUNTY_HEADER);
@@ -75,10 +72,7 @@ describe('security: request input injection boundaries', () => {
       'custom:asset","admin":true,"referralCode":999,"fromAddress":"0x9999999999999999999999999999999999999999';
     let capturedBody: Record<string, unknown> | undefined;
 
-    const fetch = async (
-      _input: string | URL | Request,
-      init?: RequestInit,
-    ): Promise<Response> => {
+    const fetch = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       expect(init?.method).toBe('POST');
       expect(init?.headers).toMatchObject({
         'content-type': 'application/json',
