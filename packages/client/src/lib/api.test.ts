@@ -4339,5 +4339,4 @@ describe('security: hosted execution target binding', () => {
     expect(result.value.quote.quote.minimumOutput).toEqual({ raw: '0', formatted: '0' });
     expect(result.value.walletExecutionPlan.steps[0]?.operation).toBe('SWAP_EXACT_IN');
   });
-
 });
