@@ -218,7 +218,7 @@ describe('security: 0x recovery ownership semantics', () => {
 });
 
 describe('security: 0x provider retry versus normalized wallet action', () => {
-  it('stops recovery polling and exposes a signable action while 0x reports destination retry in progress', async () => {
+  it('pairs a 0x retry with an Osero wallet action', async () => {
     const recovery = zeroXRecoveryContextFixture({
       state: 'action-required',
       chainId: 1,
@@ -269,7 +269,8 @@ describe('security: 0x provider retry versus normalized wallet action', () => {
       ...STATUS_REQUEST,
       statusContext: { ...STATUS_REQUEST.statusContext, bridge: 'stargate' },
     };
-    const result = await clientFor(fetch as typeof globalThis.fetch).waitForTransferStatus(request, {
+    const client = clientFor(fetch as typeof globalThis.fetch);
+    const result = await client.waitForTransferStatus(request, {
       pollingIntervalMs: 1,
       timeoutMs: 100,
       waitForRecovery: true,
