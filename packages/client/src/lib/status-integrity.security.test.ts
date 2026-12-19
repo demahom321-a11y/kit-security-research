@@ -69,30 +69,31 @@ describe('security: transfer status state/provider integrity', () => {
   it(
     'accepts a contradiction between completed and 0x bridge_failed/action-required fields',
     async () => {
-    const transport = mockStagingFetch(contradictoryCompletedStatus());
-    const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
+      const transport = mockStagingFetch(contradictoryCompletedStatus());
+      const result = await clientFor(transport.fetch).getSwapStatus(STATUS_REQUEST);
 
-    expect(result.isOk()).toBe(true);
-    if (!result.isOk()) return;
+      expect(result.isOk()).toBe(true);
+      if (!result.isOk()) return;
 
-    expect(result.value.state).toBe('completed');
-    expect(result.value.destinationTransactionHash).toBeNull();
-    expect(result.value.providerDetails).toMatchObject({
-      provider: '0x',
-      status: 'bridge_failed',
-      recoveryStatus: 'manual_action_required',
-    });
-    expect(result.value.recoveryContext?.state).toBe('action-required');
-    expect(transport.calls).toBe(1);
+      expect(result.value.state).toBe('completed');
+      expect(result.value.destinationTransactionHash).toBeNull();
+      expect(result.value.providerDetails).toMatchObject({
+        provider: '0x',
+        status: 'bridge_failed',
+        recoveryStatus: 'manual_action_required',
+      });
+      expect(result.value.recoveryContext?.state).toBe('action-required');
+      expect(transport.calls).toBe(1);
 
-    // The contradictory terminal state then blocks the valid manual recovery action.
-    expect(
-      prepareRecoveryExecutionPlan(
-        result.value,
-        '0x9999999999999999999999999999999999999999',
-      ).isErr(),
-    ).toBe(true);
-  });
+      // The contradictory terminal state then blocks the valid manual recovery action.
+      expect(
+        prepareRecoveryExecutionPlan(
+          result.value,
+          '0x9999999999999999999999999999999999999999',
+        ).isErr(),
+      ).toBe(true);
+    },
+  );
 
   it('stops polling immediately on the contradictory completed state', async () => {
     const transport = mockStagingFetch(contradictoryCompletedStatus());
