@@ -4131,4 +4131,61 @@ describe('security: hosted execution target binding', () => {
       }),
     );
   });
+
+  it('accepts canonical Ethereum asset IDs with Base chain metadata', async () => {
+    const remappedQuote = {
+      ...ENSO_SAME_CHAIN_QUOTE,
+      pair: {
+        source: {
+          ...ENSO_SAME_CHAIN_QUOTE.pair.source,
+          chainId: 8453,
+          chainKey: 'base',
+          chainName: 'Base',
+          chainShortName: 'Base',
+        },
+        destination: {
+          ...ENSO_SAME_CHAIN_QUOTE.pair.destination,
+          chainId: 8453,
+          chainKey: 'base',
+          chainName: 'Base',
+          chainShortName: 'Base',
+        },
+      },
+      routeSummary: {
+        kind: 'same-chain' as const,
+        sourceChainId: 8453,
+        destinationChainId: 8453,
+        bridge: null,
+      },
+      executionPlan: {
+        ...ENSO_SAME_CHAIN_QUOTE.executionPlan,
+        executionStep: {
+          transaction: {
+            ...ENSO_SAME_CHAIN_QUOTE.executionPlan.executionStep.transaction,
+            chainId: 8453,
+          },
+        },
+      },
+    };
+    const transport = fetchSequence({ body: remappedQuote });
+    const client = OseroApiClient.create({ apiKey: API_KEY, fetch: transport.fetch });
+
+    const result = await client.getSwapQuote(
+      quoteRequest({
+        fromAssetId: 'ethereum:usds',
+        toAssetId: 'ethereum:susds',
+        amount: amount(1_000_000_000_000_000_000n),
+      }),
+    );
+
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+
+    expect(result.value.state).toBe('ready-to-execute');
+    expect(result.value.quote.pair.source.assetId).toBe('ethereum:usds');
+    expect(result.value.quote.pair.source.chainKey).toBe('base');
+    expect(result.value.quote.pair.source.chainId).toBe(8453);
+    expect(result.value.walletExecutionPlan.steps[0]?.chainId).toBe(8453);
+  });
+
 });
